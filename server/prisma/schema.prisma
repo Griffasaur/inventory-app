@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum ListingStatus {
+  DRAFT
+  ACTIVE
+  ENDED
+}
+
+enum SaleChannel {
+  EBAY
+  LOCAL
+  OTHER
+}
+
+model Store {
+  id        Int    @id @default(autoincrement())
+  storeName String @db.VarChar(50)
+  userId    Int
+
+  items     Item[]
+
+  @@index([userId])
+}
+
+model Item {
+  id             Int     @id @default(autoincrement())
+  storeId        Int
+  title          String  @db.VarChar(100)
+
+  cost           Decimal @db.Decimal(10, 2)
+  quantityOnHand Int
+
+  sku       String? @db.VarChar(30)
+  condition String? @db.VarChar(30)
+  category  String? @db.VarChar(30)
+  notes     String? @db.VarChar(255)
+
+  purchaseDate DateTime?
+
+  store    Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  listings Listing[]
+  sales    Sale[]
+
+  @@index([storeId])
+}
+
+model Listing {
+  id             Int           @id @default(autoincrement())
+  itemId         Int
+
+  platform       String        @db.VarChar(20) // "EBAY" for now
+  url            String?       @db.VarChar(2048)
+  status         ListingStatus @default(DRAFT)
+
+  listedQuantity Int
+  listPrice      Decimal?      @db.Decimal(10, 2)
+
+  notes     String?   @db.VarChar(255)
+  listDate  DateTime?
+
+  item  Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  sales Sale[]
+
+  @@index([itemId, status])
+}
+
+model Sale {
+  id          Int         @id @default(autoincrement())
+  itemId      Int
+  listingId   Int?        // nullable = manual/off-site sale allowed
+
+  channel     SaleChannel
+  soldAt      DateTime
+
+  salePrice   Decimal     @db.Decimal(10, 2) // net sale for now
+  quantity    Int
+
+  referenceId String?     @db.VarChar(50)
+  notes       String?     @db.VarChar(255)
+
+  item    Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  listing Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([itemId])
+  @@index([listingId])
+  @@index([soldAt])
+}
